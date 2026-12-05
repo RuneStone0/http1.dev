@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>http1.dev · HTTP version support checker</title>
+<meta name="description" content="A small Go tool that checks whether a host still exposes HTTP/1.x, or negotiates HTTP/2 and HTTP/3. CLI and local web UI.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23f7931a'/%3E%3Ctext x='16' y='22' font-family='monospace' font-size='13' font-weight='700' text-anchor='middle' fill='%230b0c0e'%3E1.1%3C/text%3E%3C/svg%3E">
+<style>
+  :root { color-scheme: dark; --bg:#0b0c0e; --fg:#ecebe7; --dim:#a3a5ac; --line:#23262b; --accent:#f7931a; --mono:ui-monospace,SFMono-Regular,Menlo,monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 56px 24px 80px; }
+  .eyebrow { font: 500 12px/1 var(--mono); letter-spacing:.14em; text-transform:uppercase; color:var(--accent); margin:0 0 14px; }
+  h1 { font-size: clamp(34px,7vw,54px); line-height:1.02; letter-spacing:-.03em; margin:0 0 14px; }
+  .lede { color:var(--dim); font-size:18px; max-width:60ch; margin:0 0 28px; }
+  .lede a, a { color:var(--fg); text-decoration:underline; text-decoration-color:#444; text-underline-offset:3px; }
+  a:hover { text-decoration-color:var(--accent); }
+  .cta { display:flex; flex-wrap:wrap; gap:12px; margin:0 0 40px; }
+  .btn { display:inline-block; padding:11px 18px; border:1px solid var(--line); border-radius:6px; text-decoration:none; font-size:14px; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#0b0c0e; font-weight:600; }
+  .shot { display:block; width:100%; height:auto; border:1px solid var(--line); border-radius:8px; margin:0 0 10px; }
+  figcaption { color:var(--dim); font-size:13px; margin:0 0 44px; }
+  h2 { font-size:14px; letter-spacing:.12em; text-transform:uppercase; font-family:var(--mono); font-weight:500; color:var(--dim); margin:44px 0 14px; }
+  pre { background:#111318; border:1px solid var(--line); border-radius:8px; padding:16px 18px; overflow:auto; font:13px/1.7 var(--mono); color:#d5d7db; margin:0 0 8px; }
+  code { font-family:var(--mono); font-size:.92em; }
+  ul { padding-left:20px; color:var(--dim); }
+  li { margin:6px 0; }
+  footer { margin-top:56px; padding-top:22px; border-top:1px solid var(--line); color:var(--dim); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">Open source · Go</p>
+  <h1>http1.dev</h1>
+  <p class="lede">Checks whether a host still exposes HTTP/1.x, or negotiates HTTP/2 and HTTP/3 over ALPN. Run SSL Labs for the full TLS picture, then this to catch the odd legacy endpoint in a hurry.</p>
+  <div class="cta">
+    <a class="btn primary" href="https://github.com/RuneStone0/http1.dev">Source on GitHub</a>
+    <a class="btn" href="#cli">CLI output</a>
+  </div>
+
+  <figure>
+    <img class="shot" src="shot.png" alt="http1.dev web UI showing grades for cloudflare.com, google.com, example.com and httpforever.com" width="1200" height="860" loading="lazy">
+    <figcaption>The local web UI, scanning four hosts. A real run, not a mockup.</figcaption>
+  </figure>
+
+  <h2 id="cli">CLI</h2>
+  <pre>Scanning 4 host(s)... (✅ supported, ❌ not supported, 🟧 error/probe failed)
+
+HTTP/1.0 ✅ | HTTP/1.1 ✅ | HTTP/2.0 ✅ | HTTP/3.0 ✅   Grade: A (95)  example.com:443
+HTTP/1.0 ✅ | HTTP/1.1 🟧 | HTTP/2.0 🟧 | HTTP/3.0 ❌   Grade: F (40)  httpforever.com:443
+HTTP/1.0 ✅ | HTTP/1.1 ✅ | HTTP/2.0 ✅ | HTTP/3.0 ✅   Grade: A (95)  cloudflare.com:443
+HTTP/1.0 ✅ | HTTP/1.1 ✅ | HTTP/2.0 ✅ | HTTP/3.0 ✅   Grade: A (95)  google.com:443
+
+Scanned 4 host(s) in 339ms</pre>
+  <p style="color:var(--dim);font-size:14px;margin:0 0 8px">The <code>httpforever.com</code> line is the tool doing its job: it serves HTTP/1.1 only on port 80, so the 443 probe comes back degraded.</p>
+
+  <h2>Use it</h2>
+  <pre>go build -o http1 ./cmd/http1
+
+http1 cloudflare.com google.com
+http1 --json --targets-file targets.txt
+http1 --web 8080     # local web UI at http://localhost:8080/</pre>
+
+  <h2>What it reports</h2>
+  <ul>
+    <li>Which of HTTP/1.0, HTTP/1.1, HTTP/2.0 and HTTP/3.0 the server actually negotiates.</li>
+    <li>ALPN support on 443, and the TLS version used for HTTP/2.</li>
+    <li>A single grade, so a scan of forty hosts still reads at a glance.</li>
+    <li>JSON output for pipelines, and a local web UI with shareable result links.</li>
+  </ul>
+
+  <footer>
+    This page is static, so the scanner does not run here. Run the binary, or the container, to scan live hosts. Source and issues at <a href="https://github.com/RuneStone0/http1.dev">github.com/RuneStone0/http1.dev</a>.
+  </footer>
+</div>
+</body>
+</html>
