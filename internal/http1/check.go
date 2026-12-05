@@ -143,29 +143,29 @@ func runChecks(target string, overridePort string) CheckResult {
 		http10URL = "http://" + net.JoinHostPort(host, http10Port)
 	}
 
-	// Shared TLS config and clients per target.
-	// We use separate TLS configs for HTTP/1.x and HTTP/2 so that HTTP/1.x
-	// probes never accidentally negotiate HTTP/2 via ALPN (which would cause
-	// "malformed HTTP response" errors when parsed as HTTP/1.x).
-	baseTLS := &tls.Config{
+	// Separate TLS configs for HTTP/1.x and HTTP/2 so that HTTP/1.x probes
+	// never accidentally negotiate HTTP/2 via ALPN (which would cause
+	// "malformed HTTP response" errors when parsed as HTTP/1.x). Built as two
+	// independent values: a tls.Config must never be copied once in use.
+	h1TLS := &tls.Config{
 		InsecureSkipVerify: true,
+		NextProtos:         []string{"http/1.1"},
 	}
-
-	h1TLS := *baseTLS
-	h1TLS.NextProtos = []string{"http/1.1"}
 	h1Transport := &http.Transport{
 		ForceAttemptHTTP2: false,
-		TLSClientConfig:   &h1TLS,
+		TLSClientConfig:   h1TLS,
 	}
 	h1Client := &http.Client{
 		Timeout:   h1Timeout,
 		Transport: h1Transport,
 	}
 
-	h2TLS := *baseTLS
-	h2TLS.NextProtos = []string{"h2", "http/1.1"}
+	h2TLS := &tls.Config{
+		InsecureSkipVerify: true,
+		NextProtos:         []string{"h2", "http/1.1"},
+	}
 	h2Transport := &http.Transport{
-		TLSClientConfig: &h2TLS,
+		TLSClientConfig: h2TLS,
 	}
 	// Enable HTTP/2 on this transport so that when servers speak h2 via ALPN
 	// we parse the response correctly as HTTP/2 instead of HTTP/1.x.
